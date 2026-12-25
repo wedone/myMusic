@@ -77,7 +77,8 @@ import com.github.mytv.music.ui.theme.frosted
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val NavBarHeight = 64.dp
+/** 手机底栏与播放页常驻 Dock 共用的导航条高度（不含系统导航栏）。 */
+internal val PhoneDockHeight = 64.dp
 private val MiniHeight = 64.dp
 private val MiniGap = 8.dp
 /** 没歌在播时的浮动导航条离屏幕底边（手势条上沿）和左右边的距离。 */
@@ -88,9 +89,9 @@ private val FloatingMargin = 16.dp
  * 有歌在播时是迷你播放器 + 短导航栏；没歌在播时只有浮动导航条，它离底边还有 16dp。
  */
 fun phoneOverlayHeight(hasMini: Boolean, dockedNavOnly: Boolean = false): Dp =
-    if (hasMini) NavBarHeight + MiniHeight + MiniGap * 2
-    else if (dockedNavOnly) NavBarHeight
-    else NavBarHeight + FloatingMargin
+    if (hasMini) PhoneDockHeight + MiniHeight + MiniGap * 2
+    else if (dockedNavOnly) PhoneDockHeight
+    else PhoneDockHeight + FloatingMargin
 
 /**
  * 手机底部：多选时 MiniPlayer 的槽位换成悬浮多选菜单，原项目贴底导航继续保留；
@@ -123,25 +124,15 @@ fun PhoneBottomBar(
             }
         }
         if (state.current != null || selection != null) {
-            ShortNavigationBar(
-                modifier = Modifier.frosted(if (blur) container.copy(alpha = 0.72f) else container),
-                containerColor = Color.Transparent,
-                windowInsets = WindowInsets.navigationBars,
-            ) {
-                tabs.forEach { tab ->
-                    val on = selected == tab.route
-                    ShortNavigationBarItem(
-                        selected = on,
-                        onClick = {
-                            // 普通导航保持可用，但选择状态属于当前页面，不能带去另一个入口。
-                            selection?.state?.exit()
-                            onSelect(tab.route)
-                        },
-                        icon = { Icon(if (on) tab.selectedIcon else tab.icon, null) },
-                        label = { Text(tab.label) },
-                    )
-                }
-            }
+            PhoneDock(
+                selected = selected,
+                tabs = tabs,
+                onSelect = { route ->
+                    // 普通导航保持可用，但选择状态属于当前页面，不能带去另一个入口。
+                    selection?.state?.exit()
+                    onSelect(route)
+                },
+            )
         } else {
             // 外层占满整行只为居中，导航条本身按内容收缩；系统导航栏的高度也要让出来
             Box(
@@ -154,6 +145,37 @@ fun PhoneBottomBar(
             ) {
                 FloatingNavBar(selected = selected, tabs = tabs, onSelect = onSelect, blur = blur, container = container)
             }
+        }
+    }
+}
+
+/**
+ * 手机底部导航条（贴底样式）：外壳底栏和播放页常驻 Dock 共用，图标、文字和选中态一致。
+ * 默认沿用外壳的底栏配色（可磨砂）；播放页里传 [blurred] = false 用实色、系统栏由外层让位时传空的 [windowInsets]。
+ */
+@Composable
+internal fun PhoneDock(
+    selected: String,
+    tabs: List<TopTab>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    windowInsets: WindowInsets = WindowInsets.navigationBars,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+    blurred: Boolean = LocalBlurPolicy.current.enabled,
+) {
+    ShortNavigationBar(
+        modifier = modifier.frosted(if (blurred) container.copy(alpha = 0.72f) else container),
+        containerColor = Color.Transparent,
+        windowInsets = windowInsets,
+    ) {
+        tabs.forEach { tab ->
+            val on = selected == tab.route
+            ShortNavigationBarItem(
+                selected = on,
+                onClick = { onSelect(tab.route) },
+                icon = { Icon(if (on) tab.selectedIcon else tab.icon, null) },
+                label = { Text(tab.label) },
+            )
         }
     }
 }
@@ -191,7 +213,7 @@ private fun FloatingNavBar(
             // frosted 的模糊层按矩形画，前面的 clip 把它裁成胶囊
             .then(if (blur) Modifier.frosted(container.copy(alpha = 0.88f), shape) else Modifier.background(container, shape))
             .then(if (light) Modifier.border(1.dp, outline, shape) else Modifier)
-            .heightIn(min = NavBarHeight)
+            .heightIn(min = PhoneDockHeight)
             .padding(horizontal = PillPadding)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,

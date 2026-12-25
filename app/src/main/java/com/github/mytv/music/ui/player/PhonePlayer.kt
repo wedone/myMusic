@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -80,8 +81,11 @@ import com.github.mytv.music.data.Song
 import com.github.mytv.music.playback.SleepTimerState
 import com.github.mytv.music.ui.LyricLine
 import com.github.mytv.music.ui.MusicActions
+import com.github.mytv.music.ui.TopTab
 import com.github.mytv.music.ui.ParsedLyrics
 import com.github.mytv.music.ui.artist.artistNameRanges
+import com.github.mytv.music.ui.adaptive.PhoneDock
+import com.github.mytv.music.ui.adaptive.PhoneDockHeight
 import com.github.mytv.music.ui.components.LocalAppWindow
 import com.github.mytv.music.ui.components.WavySeekBar
 import com.github.mytv.music.ui.player.stage.AnimationSheetButton
@@ -138,6 +142,9 @@ internal fun PhonePlayer(
     transitionAnimation: CrossfadeAnimation,
     addedToPlaylist: Boolean,
     onAddToPlaylist: () -> Unit,
+    selectedTab: String = "",
+    tabs: List<TopTab> = emptyList(),
+    onSelectTab: (String) -> Unit = {},
 ) {
     val motion = MaterialTheme.motionScheme
     val reduceMotion = LocalAppearance.current.reduceMotion
@@ -165,107 +172,123 @@ internal fun PhonePlayer(
     )
     val coverOnTop = rememberUpdatedState(lyricsMode)
     val short = LocalAppWindow.current.short
+    // 矮窗口放不下 Dock；其余手机播放页（含歌词页）底部常驻导航条，不随空闲淡出
+    val showDock = !short && tabs.isNotEmpty()
+    val dockPx = if (showDock) with(LocalDensity.current) { PhoneDockHeight.roundToPx() } else 0
     val bottomChrome = LocalPlayerBottomChrome.current
     // 这一份是播放页默认界面和控制区的量法；离开组合（换设备形态、关播放页）时撤掉
     DisposableEffect(bottomChrome) { onDispose { bottomChrome.clear(PlayerBottomChrome.Panel) } }
-    val policy = remember(coverMove, previewSpace, coverOnTop, short, bottomChrome) {
-        PhoneStagePolicy(coverMove, previewSpace, coverOnTop, short, bottomChrome)
+    val policy = remember(coverMove, previewSpace, coverOnTop, short, bottomChrome, dockPx) {
+        PhoneStagePolicy(coverMove, previewSpace, coverOnTop, short, bottomChrome, dockPx)
     }
 
-    Layout(
-        contents = listOf<@Composable () -> Unit>(
-            {
-                if (showDefault) {
-                    if (short) {
-                        PhoneShortTopBar(song, sleep, deepLink, actions, floatingLyrics, onClose, onOpenSource, onLyricsMode, onOpenQueue, onOpenTimer, onAddToPlaylist, idle, lyricsMode, chromeAlpha, showHarness = !lyricsMode)
-                    } else {
-                        PhoneTopBar(song, sourceProvider, sourceDetail, playbackMode, deepLink, actions, floatingLyrics, onClose, onOpenSource, onLyricsMode, onAddToPlaylist, idle, lyricsMode, chromeAlpha, showHarness = !lyricsMode)
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Layout(
+            contents = listOf<@Composable () -> Unit>(
+                {
+                    if (showDefault) {
+                        if (short) {
+                            PhoneShortTopBar(song, sleep, deepLink, actions, floatingLyrics, onClose, onOpenSource, onLyricsMode, onOpenQueue, onOpenTimer, onAddToPlaylist, idle, lyricsMode, chromeAlpha, showHarness = !lyricsMode)
+                        } else {
+                            PhoneTopBar(song, sourceProvider, sourceDetail, playbackMode, deepLink, actions, floatingLyrics, onClose, onOpenSource, onLyricsMode, onAddToPlaylist, idle, lyricsMode, chromeAlpha, showHarness = !lyricsMode)
+                        }
                     }
-                }
-            },
-            { if (showDefault) PhoneMeta(song, favorite, addedToPlaylist, actions, onAddToPlaylist, idle, chrome, lyricsMode, defaultAlpha, short) },
-            {
-                if (showDefault) {
-                    PhoneLyricsPreview(lyrics, active, position, playing, idle, lyricsMode, if (short) defaultAlpha else chromeAlpha, short) { onLyricsMode(true) }
-                }
-            },
-            {
-                if (showDefault) {
-                    PhoneControls(
-                        song = song,
-                        position = position,
-                        duration = duration,
+                },
+                { if (showDefault) PhoneMeta(song, favorite, addedToPlaylist, actions, onAddToPlaylist, idle, chrome, lyricsMode, defaultAlpha, short) },
+                {
+                    if (showDefault) {
+                        PhoneLyricsPreview(lyrics, active, position, playing, idle, lyricsMode, if (short) defaultAlpha else chromeAlpha, short) { onLyricsMode(true) }
+                    }
+                },
+                {
+                    if (showDefault) {
+                        PhoneControls(
+                            song = song,
+                            position = position,
+                            duration = duration,
+                            playing = playing,
+                            sleep = sleep,
+                            actions = actions,
+                            idle = idle,
+                            blocked = lyricsMode,
+                            alpha = chromeAlpha,
+                            waveScale = waveScale,
+                            waveBpm = waveBpm,
+                            onLyricsMode = onLyricsMode,
+                            onOpenQueue = onOpenQueue,
+                            onOpenTimer = onOpenTimer,
+                            onOpenSource = onOpenSource,
+                            short = short,
+                        )
+                    }
+                },
+                { if (showDefault) PhoneNotice(notice, defaultAlpha) },
+                // 矮窗口放不下三行歌词：空闲时封面旁那一行歌词留着就够了
+                { if (showDefault && !short) PhoneIdleLyrics(lyrics, active, position, playing, chrome, defaultAlpha) },
+                { if (showDefault) PhoneThinProgress(position, duration, chrome, defaultAlpha, song.isLive) },
+                {
+                    if (showLyrics) {
+                        PhoneLyricsPage(
+                            song = song,
+                            favorite = favorite,
+                            addedToPlaylist = addedToPlaylist,
+                            onAddToPlaylist = onAddToPlaylist,
+                            lyrics = lyrics,
+                            lyricsLoading = lyricsLoading,
+                            active = active,
+                            stage = stage,
+                            position = position,
+                            playing = playing,
+                            actions = actions,
+                            idle = idle,
+                            chrome = chrome,
+                            blocked = !lyricsMode,
+                            alpha = lyricsAlpha,
+                            onLyricsMode = onLyricsMode,
+                            onOpenQueue = onOpenQueue,
+                            onSkip = onSkip,
+                            dockPx = dockPx,
+                        )
+                    }
+                },
+                {
+                    CoverStage(
+                        cover = song.cover,
+                        title = song.title,
+                        trackKey = song.key,
                         playing = playing,
-                        sleep = sleep,
-                        actions = actions,
-                        idle = idle,
-                        blocked = lyricsMode,
-                        alpha = chromeAlpha,
-                        waveScale = waveScale,
-                        waveBpm = waveBpm,
-                        onLyricsMode = onLyricsMode,
-                        onOpenQueue = onOpenQueue,
-                        onOpenTimer = onOpenTimer,
-                        onOpenSource = onOpenSource,
-                        short = short,
-                    )
-                }
-            },
-            { if (showDefault) PhoneNotice(notice, defaultAlpha) },
-            // 矮窗口放不下三行歌词：空闲时封面旁那一行歌词留着就够了
-            { if (showDefault && !short) PhoneIdleLyrics(lyrics, active, position, playing, chrome, defaultAlpha) },
-            { if (showDefault) PhoneThinProgress(position, duration, chrome, defaultAlpha, song.isLive) },
-            {
-                if (showLyrics) {
-                    PhoneLyricsPage(
-                        song = song,
-                        favorite = favorite,
-                        addedToPlaylist = addedToPlaylist,
-                        onAddToPlaylist = onAddToPlaylist,
-                        lyrics = lyrics,
-                        lyricsLoading = lyricsLoading,
-                        active = active,
-                        stage = stage,
-                        position = position,
-                        playing = playing,
-                        actions = actions,
-                        idle = idle,
-                        chrome = chrome,
-                        blocked = !lyricsMode,
-                        alpha = lyricsAlpha,
-                        onLyricsMode = onLyricsMode,
-                        onOpenQueue = onOpenQueue,
+                        shapeChoice = coverShape,
+                        pulse = pulse,
+                        collapsed = lyricsMode,
+                        transitionAnimation = transitionAnimation,
                         onSkip = onSkip,
+                        onDoubleTap = onFavoriteBurst,
+                        sharedElement = true,
+                        // 歌词页左上角的小圆就是“回到封面”按钮；图层缩放后点按范围也跟着缩到小圆
+                        modifier = if (lyricsMode) {
+                            Modifier
+                                .clickable(interactionSource = null, indication = null, role = Role.Button) { onLyricsMode(false) }
+                                .semantics { contentDescription = "回到封面" }
+                        } else {
+                            Modifier
+                        },
                     )
-                }
-            },
-            {
-                CoverStage(
-                    cover = song.cover,
-                    title = song.title,
-                    trackKey = song.key,
-                    playing = playing,
-                    shapeChoice = coverShape,
-                    pulse = pulse,
-                    collapsed = lyricsMode,
-                    transitionAnimation = transitionAnimation,
-                    onSkip = onSkip,
-                    onDoubleTap = onFavoriteBurst,
-                    sharedElement = true,
-                    // 歌词页左上角的小圆就是“回到封面”按钮；图层缩放后点按范围也跟着缩到小圆
-                    modifier = if (lyricsMode) {
-                        Modifier
-                            .clickable(interactionSource = null, indication = null, role = Role.Button) { onLyricsMode(false) }
-                            .semantics { contentDescription = "回到封面" }
-                    } else {
-                        Modifier
-                    },
-                )
-            },
-        ),
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        measurePolicy = policy,
-    )
+                },
+            ),
+            modifier = Modifier.fillMaxSize().padding(bottom = if (showDock) PhoneDockHeight else 0.dp),
+            measurePolicy = policy,
+        )
+        if (showDock) {
+            PhoneDock(
+                selected = selectedTab,
+                tabs = tabs,
+                onSelect = onSelectTab,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                blurred = false,
+            )
+        }
+    }
 }
 
 /** 空闲（或歌词页淡出途中）拦截点按：唤醒的那一下不会点到看不见的按钮。只有这个小盒子随空闲状态重组。 */
@@ -676,6 +699,7 @@ private fun PhoneLyricsPage(
     onLyricsMode: (Boolean) -> Unit,
     onOpenQueue: () -> Unit,
     onSkip: (Int) -> Unit,
+    dockPx: Int = 0,
 ) {
     val insets = remember { StageInsets() }
     // 播放页整体让开了系统栏：舞台外面上下各还有一截屏幕，按屏幕定焦点位置的模式要算上
@@ -777,11 +801,11 @@ private fun PhoneLyricsPage(
         val height = constraints.maxHeight
         val header = measurables[1].first().measure(Constraints(maxWidth = width, maxHeight = height))
         val controls = measurables[2].first().measure(Constraints(minWidth = width, maxWidth = width, maxHeight = height))
-        bottomChrome.report(PlayerBottomChrome.PanelLyrics, controls.height)
+        bottomChrome.report(PlayerBottomChrome.PanelLyrics, controls.height + dockPx)
         // 安全区 = 原来歌词列表占的那块：顶栏下面、控件上面，左右各 16dp
         val side = 16.dp.toPx()
         insets.set(top = header.height.toFloat(), bottom = controls.height.toFloat(), start = side, end = side)
-        insets.setOuter(systemBars.getTop(this).toFloat(), systemBars.getBottom(this).toFloat())
+        insets.setOuter(systemBars.getTop(this).toFloat(), systemBars.getBottom(this).toFloat() + dockPx)
         val stagePlaceable = measurables[0].first().measure(Constraints.fixed(width, height))
         layout(width, height) {
             stagePlaceable.place(0, 0)
@@ -805,6 +829,7 @@ private class PhoneStagePolicy(
     private val coverOnTop: State<Boolean>,
     private val short: Boolean,
     private val bottomChrome: PlayerBottomChrome,
+    private val dockPx: Int = 0,
 ) : MultiContentMeasurePolicy {
     private var lastCover = 0
     private var lastCoverX = 0
@@ -828,7 +853,7 @@ private class PhoneStagePolicy(
         val bottomMargin = 8.dp.roundToPx()
         val controlsY = height - bottomMargin - (controls?.height ?: 0)
         // 歌词页稳定后默认控制区已移出组合：这时不报，让歌词页那一份说了算
-        if (controls != null) bottomChrome.report(PlayerBottomChrome.Panel, height - controlsY)
+        if (controls != null) bottomChrome.report(PlayerBottomChrome.Panel, height - controlsY + dockPx)
 
         if (meta != null && controls != null) {
             val slots = phoneStageSlots(
@@ -907,7 +932,7 @@ private class PhoneStagePolicy(
         controls?.let { lastShortControls = it.height }
         if (lastShortControls < 0) lastShortControls = ShortControlsEstimate.roundToPx()
         val slots = phoneShortSlots(width, height, top?.height ?: TopBarHeight.roundToPx(), lastShortControls, density)
-        bottomChrome.report(PlayerBottomChrome.Panel, height - slots.controlsY)
+        bottomChrome.report(PlayerBottomChrome.Panel, height - slots.controlsY + dockPx)
 
         val meta = measurables[SlotMeta].firstOrNull()?.measure(Constraints.fixedWidth(slots.textWidth))
         val metaHeight = meta?.height ?: 0

@@ -167,8 +167,10 @@ import com.github.mytv.music.ui.isFavoriteForCurrentPlayback
 import com.github.mytv.music.ui.ParsedLyrics
 import com.github.mytv.music.ui.adaptive.modeLabel
 import com.github.mytv.music.ui.components.AppAlertDialog
+import com.github.mytv.music.ui.TopTab
 import com.github.mytv.music.ui.components.LocalAppWindow
 import com.github.mytv.music.ui.components.Posture
+import com.github.mytv.music.ui.visibleTopTabs
 import com.github.mytv.music.ui.components.ProviderIcon
 import com.github.mytv.music.ui.components.RequestKeepScreenOn
 import com.github.mytv.music.ui.components.tvFocusRing
@@ -204,9 +206,13 @@ fun PlayerScreen(
     covered: Boolean = false,
     lyricsRequest: Boolean = false,
     onLyricsRequestHandled: () -> Unit = {},
+    selectedTab: String = "",
+    onSelectTab: (String) -> Unit = {},
 ) {
     val song = state.current ?: return
     val window = LocalAppWindow.current
+    // 手机播放页底部常驻 Dock 用的入口列表（设置里隐藏的不显示），和外壳底栏同一份
+    val dockTabs = remember(state.hiddenTabs) { visibleTopTabs(state.hiddenTabs) }
     val harnessRuntime = rememberHarnessRuntime()
     val harnessState by harnessRuntime.state.collectAsState()
     var lyricsMode by rememberSaveable { mutableStateOf(false) }
@@ -749,6 +755,9 @@ fun PlayerScreen(
                     transitionAnimation = state.crossfadeAnimation,
                     addedToPlaylist = addedToPlaylist,
                     onAddToPlaylist = onAddToPlaylist,
+                    selectedTab = selectedTab,
+                    tabs = dockTabs,
+                    onSelectTab = onSelectTab,
                 )
             }
         } }

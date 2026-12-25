@@ -109,6 +109,7 @@ import com.github.mytv.music.ui.adaptive.BottomPlayerBarHeight
 import com.github.mytv.music.ui.adaptive.NowPlayingPane
 import com.github.mytv.music.ui.adaptive.PhoneBottomBar
 import com.github.mytv.music.ui.adaptive.TabletNavRail
+import com.github.mytv.music.ui.adaptive.PhoneDockHeight
 import com.github.mytv.music.ui.adaptive.phoneOverlayHeight
 import com.github.mytv.music.ui.charts.discoverRoutes
 import com.github.mytv.music.ui.components.AppAlertDialog
@@ -859,6 +860,12 @@ fun MyMusicApp(model: MusicViewModel) {
                         covered = karaokeVisible,
                         lyricsRequest = lyricsRequest,
                         onLyricsRequestHandled = model::consumeLyricsView,
+                        selectedTab = selectedTab,
+                        // 点 Dock 收起播放页并切到该入口；点在当前高亮项上就是收起播放页回到当前入口
+                        onSelectTab = { tab ->
+                            actions.closePlayer()
+                            openTab(tab)
+                        },
                     )
                 }
                 }
@@ -876,7 +883,8 @@ fun MyMusicApp(model: MusicViewModel) {
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(
                     bottom = 8.dp + when {
-                        playerVisible -> navInset
+                        // 手机播放页底部常驻 Dock：提示条抬到 Dock 上方
+                        playerVisible -> navInset + if (window.isPhone && !window.short) PhoneDockHeight else 0.dp
                         // 让开海报墙右下角的定位和设置按钮
                         posterVisible -> navInset + if (window.isTv) 0.dp else PosterWallBottomChrome
                         window.showBottomPlayerBar && state.current != null && selectionDock == null && !hideMiniPlayer -> BottomPlayerBarHeight + navInset

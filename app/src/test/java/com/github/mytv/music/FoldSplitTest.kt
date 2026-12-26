@@ -99,6 +99,20 @@ class FoldSplitTest {
     }
 
     @Test
+    fun phoneModeIgnoresWideBreakpoints() {
+        // 手机模式即使窗口很宽也保持单栏手机布局
+        val widePhone = AppWindow(DeviceKind.Phone, 1080, 600)
+        assertFalse(widePhone.twoPane)
+        assertFalse(widePhone.showRail)
+        // 平板仍按宽度切双栏
+        assertTrue(AppWindow(DeviceKind.Tablet, 1080, 600).twoPane)
+        assertTrue(AppWindow(DeviceKind.Tablet, 840, 600).twoPane)
+        assertFalse(AppWindow(DeviceKind.Tablet, 839, 600).twoPane)
+        // 电视始终双栏
+        assertTrue(AppWindow(DeviceKind.Tv, 400, 800).twoPane)
+    }
+
+    @Test
     fun shortWindowIsAPhoneUnder480() {
         assertTrue(AppWindow(DeviceKind.Phone, 402, 406).short)
         assertFalse(AppWindow(DeviceKind.Phone, 402, 480).short)

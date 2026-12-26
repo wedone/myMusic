@@ -628,13 +628,13 @@ fun KaraokeScreen(state: MusicUiState, position: State<Long>, actions: MusicActi
     val appearance = LocalAppearance.current
     val effWidth = window.widthDp * 100f / appearance.interfaceScale.coerceAtLeast(50)
     val effHeight = window.heightDp * 100f / appearance.interfaceScale.coerceAtLeast(50)
-    val tabletop = window.posture == Posture.Tabletop
-    val book = window.posture == Posture.Book && window.widthDp >= 600 && effWidth >= 600f
+    val tabletop = !window.isPhone && window.posture == Posture.Tabletop
+    val book = !window.isPhone && window.posture == Posture.Book && window.widthDp >= 600 && effWidth >= 600f
     val layout = when {
         tabletop -> StageLayout.Tabletop
         book -> StageLayout.Book
-        effWidth >= 840f && effHeight >= 480f -> StageLayout.Tablet
-        effWidth > effHeight -> StageLayout.Landscape
+        !window.isPhone && effWidth >= 840f && effHeight >= 480f -> StageLayout.Tablet
+        !window.isPhone && effWidth > effHeight -> StageLayout.Landscape
         else -> StageLayout.Phone
     }
     val wide = layout != StageLayout.Phone && layout != StageLayout.Tabletop

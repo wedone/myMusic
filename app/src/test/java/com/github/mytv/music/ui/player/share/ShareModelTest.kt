@@ -282,5 +282,10 @@ class ShareModelTest {
         assertEquals(14.dp, pickSidePadding(599))
         assertEquals(96.dp, pickSidePadding(800))
         assertEquals(280.dp, pickSidePadding(1280))
+        // 手机模式即使宽屏也走单栏布局与 14dp 留白
+        assertEquals(ShareLayout.Phone, shareLayoutOf(1080, false, phone = true))
+        assertEquals(ShareLayout.Phone, shareLayoutOf(1080, true, phone = true))
+        assertEquals(14.dp, pickSidePadding(1080, phone = true))
+        assertEquals(ShareLayout.Tabletop, shareLayoutOf(1080, true, phone = false))
     }
 }

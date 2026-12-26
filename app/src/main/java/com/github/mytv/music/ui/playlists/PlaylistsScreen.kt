@@ -206,7 +206,7 @@ private fun PhonePlaylists(
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = when {
-                maxWidth < 480.dp -> 2
+                window.isPhone || maxWidth < 480.dp -> 2
                 maxWidth < 1000.dp -> 4
                 else -> 5
             }

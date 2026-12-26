@@ -177,7 +177,7 @@ internal fun TabletopPlayer(
                         pulse = pulse,
                         coverShape = coverShape,
                         transitionAnimation = transitionAnimation,
-                        wide = window.widthDp >= 600,
+                        wide = !window.isPhone && window.widthDp >= 600,
                         widthDp = window.widthDp,
                         onSkip = onSkip,
                         onFavoriteBurst = onFavoriteBurst,

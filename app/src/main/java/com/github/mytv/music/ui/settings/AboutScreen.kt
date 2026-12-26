@@ -78,6 +78,7 @@ import com.github.mytv.music.ui.MusicActions
 import com.github.mytv.music.ui.MusicUiState
 import com.github.mytv.music.ui.components.IconTone
 import com.github.mytv.music.data.GithubMirror
+import com.github.mytv.music.data.UpdateSource
 import com.github.mytv.music.ui.components.ListRow
 import com.github.mytv.music.ui.components.LocalAppSnackbar
 import com.github.mytv.music.ui.components.LocalAppWindow
@@ -114,6 +115,7 @@ fun AboutScreen(
     val context = LocalContext.current
     var checking by remember { mutableStateOf(false) }
     var showMirrorPicker by remember { mutableStateOf(false) }
+    var showSourcePicker by remember { mutableStateOf(false) }
     var crashReport by remember { mutableStateOf<CrashReport?>(null) }
     var crashReportLoaded by remember { mutableStateOf(false) }
     var showCrashReport by remember { mutableStateOf(false) }
@@ -167,7 +169,7 @@ fun AboutScreen(
                 ListRow(
                     title = "检查更新",
                     index = 0,
-                    count = 9,
+                    count = 10,
                     onClick = ::check,
                     icon = Icons.Filled.Refresh,
                     summary = checkSummary,
@@ -181,7 +183,7 @@ fun AboutScreen(
                 ListRow(
                     title = "问题反馈",
                     index = 1,
-                    count = 9,
+                    count = 10,
                     onClick = {
                         if (crashReportLoaded) {
                             if (crashReport != null) showCrashReport = true
@@ -198,7 +200,7 @@ fun AboutScreen(
                 ListRow(
                     title = "GitHub 镜像源",
                     index = 2,
-                    count = 9,
+                    count = 10,
                     onClick = { showMirrorPicker = true },
                     icon = Icons.Filled.CloudDownload,
                     summary = when (state.githubMirror) {
@@ -208,25 +210,33 @@ fun AboutScreen(
                     },
                 )
                 ListRow(
-                    title = "隐私说明",
+                    title = "更新来源",
                     index = 3,
-                    count = 9,
+                    count = 10,
+                    onClick = { showSourcePicker = true },
+                    icon = Icons.Filled.CloudDownload,
+                    summary = "${state.updateSource.label} · ${state.updateSource.repo}",
+                )
+                ListRow(
+                    title = "隐私说明",
+                    index = 4,
+                    count = 10,
                     onClick = onPrivacy,
                     icon = Icons.Filled.PrivacyTip,
                     summary = "哪些数据留在本机，哪些会离开",
                 )
                 ListRow(
                     title = "开源许可",
-                    index = 4,
-                    count = 9,
+                    index = 5,
+                    count = 10,
                     onClick = onLicenses,
                     icon = Icons.Filled.Code,
                     summary = "AGPL-3.0 · music-lib、Folia 模组、Rush、AMLL 与第三方依赖",
                 )
                 ListRow(
                     title = "项目主页",
-                    index = 5,
-                    count = 9,
+                    index = 6,
+                    count = 10,
                     onClick = { openUri(PROJECT_URL) },
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     summary = "github.com/mytv-android/myMusic",
@@ -234,8 +244,8 @@ fun AboutScreen(
                 )
                 ListRow(
                     title = "Telegram 群组",
-                    index = 6,
-                    count = 9,
+                    index = 7,
+                    count = 10,
                     onClick = { openUri(TELEGRAM_URL) },
                     icon = Icons.Filled.Group,
                     summary = "t.me/mytv_android_channel",
@@ -243,8 +253,8 @@ fun AboutScreen(
                 )
                 ListRow(
                     title = "复制诊断信息",
-                    index = 7,
-                    count = 9,
+                    index = 8,
+                    count = 10,
                     onClick = {
                         scope.launch {
                             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("myMusic 诊断信息", actions.diagnostics())))
@@ -258,8 +268,8 @@ fun AboutScreen(
                 )
                 ListRow(
                     title = "导出日志文件",
-                    index = 8,
-                    count = 9,
+                    index = 9,
+                    count = 10,
                     onClick = {
                         scope.launch { snackbar.showSnackbar(actions.exportLog()) }
                     },
@@ -295,6 +305,16 @@ fun AboutScreen(
                 textAlign = TextAlign.Center,
             )
         }
+    }
+    if (showSourcePicker) {
+        UpdateSourceDialog(
+            selected = state.updateSource,
+            onPick = {
+                showSourcePicker = false
+                scope.launch { actions.setUpdateSource(it) }
+            },
+            onDismiss = { showSourcePicker = false },
+        )
     }
     if (showMirrorPicker) {
         GithubMirrorDialog(
@@ -353,6 +373,40 @@ private fun GithubMirrorDialog(
                         onClick = { onPick(mirror) },
                         summary = summary,
                         selected = mirror == selected,
+                        showChevron = false,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusRing(CircleShape)) { Text("关闭") }
+        },
+    )
+}
+
+@Composable
+private fun UpdateSourceDialog(
+    selected: UpdateSource,
+    onPick: (UpdateSource) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("更新来源") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                UpdateSource.entries.forEach { source ->
+                    val summary = when (source) {
+                        UpdateSource.Upstream -> "官方 myMusic 的发布物"
+                        UpdateSource.Mine -> "自己 fork 的发布物，适合自建更新"
+                    }
+                    ListRow(
+                        title = source.label,
+                        index = UpdateSource.entries.indexOf(source),
+                        count = UpdateSource.entries.size,
+                        onClick = { onPick(source) },
+                        summary = "$summary · ${source.repo}",
+                        selected = source == selected,
                         showChevron = false,
                     )
                 }

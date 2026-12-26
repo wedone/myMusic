@@ -65,7 +65,7 @@ data class AppWindow(val kind: DeviceKind, val widthDp: Int, val heightDp: Int, 
      * 列表 + 详情双栏（设置、同步、详情页左右分栏）。横跨双屏、铰链横着（双横）时也算：
      * 铰链天然把窗口分成上下两块，列表放上屏、详情放下屏（见 FoldRow），不用等宽度够 840。
      */
-    val twoPane get() = isTv || widthDp >= 840 || (isTablet && fold != null && fold.occluding && !fold.vertical)
+    val twoPane get() = isTv || (!isPhone && (widthDp >= 840 || (isTablet && fold != null && fold.occluding && !fold.vertical)))
     val showRail get() = !isPhone
     val showNowPlayingPane get() = isTablet && widthDp >= 1200
     val showBottomPlayerBar get() = isTablet && widthDp < 1200

@@ -112,7 +112,7 @@ internal fun LyricPickLayer(
                 },
         )
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
-            val split = if (window.posture == Posture.Tabletop) {
+            val split = if (!window.isPhone && window.posture == Posture.Tabletop) {
                 playerFoldSplit(
                     window.fold, insets, density, direction, constraints.maxWidth, constraints.maxHeight,
                     minSegment = with(density) { ShareTabletopMinHalf.toPx() },
@@ -121,8 +121,8 @@ internal fun LyricPickLayer(
                 null
             }
             val widthDp = maxWidth.value.toInt()
-            val layout = shareLayoutOf(widthDp, split != null)
-            val wide = widthDp >= 600
+            val layout = shareLayoutOf(widthDp, split != null, phone = window.isPhone)
+            val wide = !window.isPhone && widthDp >= 600
             val top = split?.let { with(density) { it.secondStart.toDp() } } ?: 0.dp
             val count = session.selected.size
             Column(Modifier.fillMaxSize().padding(top = top)) {
@@ -134,7 +134,7 @@ internal fun LyricPickLayer(
                     onShare = onShare,
                 )
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    PickList(session, list, active, currentKey, pickSidePadding(widthDp)) { order ->
+                    PickList(session, list, active, currentKey, pickSidePadding(widthDp, phone = window.isPhone)) { order ->
                         val (next, result) = toggleLine(session.selected, order)
                         session.selected = next
                         if (result == ToggleResult.Full) {

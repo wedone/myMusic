@@ -119,7 +119,7 @@ internal fun KaraokeResultPage(
 ) {
     val window = LocalAppWindow.current
     var sharing by remember { mutableStateOf(false) }
-    val wide = window.isTv || (window.widthDp >= 600 && window.widthDp > window.heightDp)
+    val wide = window.isTv || (!window.isPhone && window.widthDp >= 600 && window.widthDp > window.heightDp)
     BackHandler(onBack = onClose)
     val first = remember { FocusRequester() }
     var countdown by remember(result) { mutableIntStateOf(if (window.isTv && result.next != null) AUTO_NEXT_SECONDS else 0) }

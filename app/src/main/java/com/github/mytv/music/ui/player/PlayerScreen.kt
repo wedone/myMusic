@@ -226,9 +226,9 @@ fun PlayerScreen(
     // 预测性返回：手势过程中播放页缩小、下移、圆角变大，松手才真正收起
     var backProgress by remember { mutableFloatStateOf(0f) }
     // 桌面姿态、双横（电视的姿态总是 Normal）；书本姿态、双竖只在平板宽度上分页，竖着握的大折叠也走平板布局
-    val tabletop = window.posture == Posture.Tabletop
-    val book = window.posture == Posture.Book && window.widthDp >= 600
-    val wideLayout = book || (window.widthDp >= 600 && window.widthDp > window.heightDp)
+    val tabletop = !window.isPhone && window.posture == Posture.Tabletop
+    val book = !window.isPhone && window.posture == Posture.Book && window.widthDp >= 600
+    val wideLayout = book || (!window.isPhone && window.widthDp >= 600 && window.widthDp > window.heightDp)
     // 暂停时也照样计时：控制栏几秒后淡出，按确认键或点按唤醒。桌面姿态下半屏是平放着用手点的那一面，不进入空闲
     var animationOpen by rememberSaveable { mutableStateOf(false) }
     // 电视控制条的速度按钮打开同一个播放速度对话框；状态提在这里，数字键快捷操作也能打开它

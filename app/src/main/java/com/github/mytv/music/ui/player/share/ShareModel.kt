@@ -283,8 +283,9 @@ private const val MESSY_SEED_MIX = -0x61c8864680b583ebL // 0x9E3779B97F4A7C15
 internal enum class ShareLayout { Phone, TwoPane, Tabletop }
 
 internal fun shareLayoutOf(widthDp: Int, tabletopSplit: Boolean, phone: Boolean = false): ShareLayout = when {
+    phone -> ShareLayout.Phone
     tabletopSplit -> ShareLayout.Tabletop
-    !phone && widthDp >= 600 -> ShareLayout.TwoPane
+    widthDp >= 600 -> ShareLayout.TwoPane
     else -> ShareLayout.Phone
 }
 

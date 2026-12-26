@@ -439,6 +439,8 @@ data class MusicUiState(
     val cacheLimitMb: Int = 512,
     /** 更新检查与下载用哪条 GitHub 线路，见 [com.github.mytv.music.data.GithubMirror]。 */
     val githubMirror: com.github.mytv.music.data.GithubMirror = com.github.mytv.music.data.GithubMirror.Auto,
+    /** 更新检查与下载从哪个仓库取，见 [com.github.mytv.music.data.UpdateSource]。 */
+    val updateSource: com.github.mytv.music.data.UpdateSource = com.github.mytv.music.data.UpdateSource.Upstream,
     val reduceMotion: Boolean = false,
     val volumeNormalization: Boolean = false,
     /** 播放器音量（0..100），独立于系统音量；100 等于不改动，见 [setPlayerVolume]。 */
@@ -1017,6 +1019,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             // -1 是没设置过、用设备默认；0 是用户关掉了缓存，原样带到界面上
             cacheLimitMb = settings.cacheLimitMb.let { if (it < 0) app.defaultCacheLimitMb() else it },
             githubMirror = settings.githubMirror,
+            updateSource = settings.updateSource,
             reduceMotion = settings.reduceMotion,
             volumeNormalization = settings.volumeNormalization,
             playerVolume = settings.playerVolume,
@@ -10431,6 +10434,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         message(if (value == com.github.mytv.music.data.GithubMirror.Auto) "已恢复自动测速" else "更新将优先走 ${value.label}")
     }
 
+    /** 更新来源：切换后丢弃测速缓存，下一次检查与下载改从新仓库取。 */
+    fun setUpdateSource(value: com.github.mytv.music.data.UpdateSource) = viewModelScope.launch {
+        app.settings.updateSource(value)
+        app.update.onUpdateSourceChanged()
+        message("更新来源已切换为${value.label}")
+    }
+
     fun logout(providerId: String = settingsState.value.provider) = viewModelScope.launch {
         app.repository.onLogout(providerId)
         resolver.clearCache()
@@ -11031,7 +11041,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openReleasePage() = app.update.openReleasePage()
+    fun openReleasePage() = app.update.openReleasePage(settingsState.value.updateSource)
 
     fun clearUpdateError() = app.update.clearError()
 

@@ -133,7 +133,7 @@ fun StatsScreen(app: AppNav) {
                 onClear = { clearOpen = true },
                 onBack = app::back,
             )
-            window.widthDp >= 720f -> WideStats(
+            !window.isPhone && window.widthDp >= 720f -> WideStats(
                 modifier = modifier,
                 ui = ui,
                 state = state,

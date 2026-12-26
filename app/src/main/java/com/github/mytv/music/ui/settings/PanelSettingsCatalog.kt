@@ -31,6 +31,7 @@ import com.github.mytv.music.data.TvNowPlaying
 import com.github.mytv.music.data.TvQrCorner
 import com.github.mytv.music.data.TvProgressStyle
 import com.github.mytv.music.data.TvTransportAlign
+import com.github.mytv.music.data.UpdateSource
 import com.github.mytv.music.data.local.LocalLibrary
 import com.github.mytv.music.data.local.LocalMusicSettings
 import com.github.mytv.music.data.local.LocalTitlePolicy
@@ -694,6 +695,10 @@ private fun CatalogBuilder.about() {
         "about.githubMirror", "GitHub 镜像源", GithubMirror.entries, { it.name }, { it.label },
         read = { it.ui.githubMirror },
     ) { actions.setGithubMirror(it) }
+    choice(
+        "about.updateSource", "更新来源", UpdateSource.entries, { it.name }, { it.label },
+        read = { it.ui.updateSource },
+    ) { actions.setUpdateSource(it) }
 }
 
 /**

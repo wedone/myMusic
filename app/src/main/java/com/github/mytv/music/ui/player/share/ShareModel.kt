@@ -282,14 +282,14 @@ private const val MESSY_SEED_MIX = -0x61c8864680b583ebL // 0x9E3779B97F4A7C15
 /** 选句层和分享页的摆法：手机竖屏、宽 ≥ 600dp 的两栏、桌面姿态（按横折痕上下分）。 */
 internal enum class ShareLayout { Phone, TwoPane, Tabletop }
 
-internal fun shareLayoutOf(widthDp: Int, tabletopSplit: Boolean): ShareLayout = when {
+internal fun shareLayoutOf(widthDp: Int, tabletopSplit: Boolean, phone: Boolean = false): ShareLayout = when {
     tabletopSplit -> ShareLayout.Tabletop
-    widthDp >= 600 -> ShareLayout.TwoPane
+    !phone && widthDp >= 600 -> ShareLayout.TwoPane
     else -> ShareLayout.Phone
 }
 
 /** 选句列表左右留白：手机 14dp；宽屏至少 96dp，一行不超过 720dp。 */
-internal fun pickSidePadding(widthDp: Int): Dp = when {
-    widthDp < 600 -> 14.dp
+internal fun pickSidePadding(widthDp: Int, phone: Boolean = false): Dp = when {
+    phone || widthDp < 600 -> 14.dp
     else -> maxOf(96, (widthDp - 720) / 2).dp
 }

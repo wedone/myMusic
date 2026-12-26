@@ -381,6 +381,20 @@ enum class GithubMirror(
     }
 }
 
+/** 更新检查与下载从哪个仓库取发布物。 */
+enum class UpdateSource(val label: String, val repo: String) {
+    Upstream("上游发布", "mytv-android/myMusic"),
+    Mine("我的发布", "wedone/myMusic"),
+    ;
+
+    val manifestUrl: String get() = "https://github.com/$repo/releases/latest/download/update.json"
+    val releasesUrl: String get() = "https://github.com/$repo/releases"
+
+    companion object {
+        fun fromName(name: String?): UpdateSource = entries.firstOrNull { it.name == name } ?: Upstream
+    }
+}
+
 /** 播放页上怎么画出这次接歌：不画、围着封面的一整圈，或沿封面外轮廓走一圈。 */
 enum class CrossfadeAnimation(val label: String) {
     Off("关闭"),
@@ -611,6 +625,8 @@ class SettingsStore(
     private val lyricFontFallbackKey = stringPreferencesKey("lyric_font_fallback")
     /** 更新走哪条 GitHub 镜像线路；见 [GithubMirror]。 */
     private val githubMirrorKey = stringPreferencesKey("github_mirror")
+    /** 更新来源仓库；见 [UpdateSource]。 */
+    private val updateSourceKey = stringPreferencesKey("update_source")
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -766,6 +782,7 @@ class SettingsStore(
             crossfadeMode = values[crossfadeModeKey] ?: CrossfadeMode.Automix.name,
             cacheLimitMb = values[cacheLimitKey] ?: CACHE_LIMIT_DEFAULT,
             githubMirror = GithubMirror.fromName(values[githubMirrorKey]),
+            updateSource = UpdateSource.fromName(values[updateSourceKey]),
         )
     }
 
@@ -1134,6 +1151,7 @@ class SettingsStore(
         context.dataStore.edit { it[crossfadeModeKey] = value.name }
     suspend fun cacheLimitMb(value: Int) = context.dataStore.edit { it[cacheLimitKey] = value }
     suspend fun githubMirror(value: GithubMirror) = context.dataStore.edit { it[githubMirrorKey] = value.name }
+    suspend fun updateSource(value: UpdateSource) = context.dataStore.edit { it[updateSourceKey] = value.name }
 
     /** 墙内设置：在同一次 edit 里读出当前值再写回，连着点两个开关也不会互相覆盖。 */
     suspend fun poster(transform: (PosterPrefs) -> PosterPrefs) = context.dataStore.edit {
@@ -1786,6 +1804,8 @@ data class AppSettings(
     val cacheLimitMb: Int = CACHE_LIMIT_DEFAULT,
     /** 更新检查与下载用哪条 GitHub 线路。 */
     val githubMirror: GithubMirror = GithubMirror.Auto,
+    /** 更新检查与下载从哪个仓库取。 */
+    val updateSource: UpdateSource = UpdateSource.Upstream,
 )
 
 // 同一首歌可以同时在“喜欢”和“最近播放”里，所以主键是 (key, bucket)

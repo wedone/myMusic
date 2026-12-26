@@ -417,7 +417,7 @@ private fun ShareLyricsScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val insets = WindowInsets.safeDrawing
-            val tabletopSplit = if (window.posture == Posture.Tabletop) {
+            val tabletopSplit = if (!window.isPhone && window.posture == Posture.Tabletop) {
                 playerFoldSplit(
                     window.fold, insets, density, direction, constraints.maxWidth, constraints.maxHeight,
                     minSegment = with(density) { ShareTabletopMinHalf.toPx() },
@@ -425,12 +425,12 @@ private fun ShareLyricsScreen(
             } else {
                 null
             }
-            val bookSplit = if (window.posture == Posture.Book) {
+            val bookSplit = if (!window.isPhone && window.posture == Posture.Book) {
                 playerFoldSplit(window.fold, insets, density, direction, constraints.maxWidth, constraints.maxHeight)?.takeIf { it.vertical }
             } else {
                 null
             }
-            val layout = shareLayoutOf(maxWidth.value.toInt(), tabletopSplit != null)
+            val layout = shareLayoutOf(maxWidth.value.toInt(), tabletopSplit != null, phone = window.isPhone)
             when (layout) {
                 ShareLayout.Phone -> Column(Modifier.fillMaxSize()) {
                     ShareTopBar(onBack, onRandom, null)
@@ -469,7 +469,7 @@ private fun ShareLyricsScreen(
             pairs = true,
             coverSwatches = coverSwatches(colors),
             recent = lyricStage.recentColors.mapNotNull(::parseHexColor),
-            stageBeside = window.widthDp >= 600,
+            stageBeside = !window.isPhone && window.widthDp >= 600,
             chromeHint = false,
             onChange = { color -> prefs = prefs.withCustom(editingText, color) },
             onAutoText = { color -> prefs = prefs.copy(customContent = color.toArgb()) },

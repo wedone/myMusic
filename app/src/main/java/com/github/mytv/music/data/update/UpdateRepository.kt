@@ -16,6 +16,7 @@ import com.github.mytv.music.data.GithubMirrors
 import com.github.mytv.music.data.MirrorRoute
 import com.github.mytv.music.data.NetworkIo
 import com.github.mytv.music.data.SettingsStore
+import com.github.mytv.music.data.UpdateSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -127,9 +128,11 @@ class UpdateRepository(
     private var manifestProbeOrder: List<MirrorRoute>? = null
     /** 测速结果对应的镜像设置；用户换了线路，旧顺序立刻作废。 */
     private var manifestProbeMirror: GithubMirror? = null
+    private var manifestProbeSource: UpdateSource? = null
     private var downloadProbeExpiry = 0L
     private var downloadProbeOrder: List<MirrorRoute>? = null
     private var downloadProbeMirror: GithubMirror? = null
+    private var downloadProbeSource: UpdateSource? = null
 
     @Volatile
     private var downloadCancelled = false
@@ -164,7 +167,7 @@ class UpdateRepository(
         try {
             // 远程清单可能已经过期，顺手补一次；拉不到也不影响内置清单。
             GithubMirrors.refreshListIfStale(context)
-            val manifest = fetchManifest(manifestMirrorOrder())
+            val manifest = fetchManifestCurrentSource()
                 ?: throw IOException("检查更新失败：所有线路均不可用")
             settings.lastUpdateCheck(System.currentTimeMillis())
             val current = currentPackageInfo() ?: throw IOException("无法读取当前版本")
@@ -391,15 +394,26 @@ class UpdateRepository(
         results.sortedWith(compareBy({ it.second }, { it.first.label })).map { it.first }
     }
 
-    private suspend fun manifestMirrorOrder(): List<MirrorRoute> {
+    /** 按当前设置的来源取清单：探测顺序与清单 URL 来自同一次设置快照，避免中途切换来源对不上。 */
+    private suspend fun fetchManifestCurrentSource(): UpdateManifest? {
+        val snapshot = settings.state.first()
+        val target = snapshot.updateSource.manifestUrl
+        return fetchManifest(manifestMirrorOrder(snapshot.githubMirror, snapshot.updateSource, target), target)
+    }
+
+    private suspend fun manifestMirrorOrder(
+        selected: GithubMirror,
+        source: UpdateSource,
+        target: String,
+    ): List<MirrorRoute> {
         val now = System.currentTimeMillis()
-        val selected = settings.state.first().githubMirror
         manifestProbeOrder
-            ?.takeIf { now < manifestProbeExpiry && manifestProbeMirror == selected }
+            ?.takeIf { now < manifestProbeExpiry && manifestProbeMirror == selected && manifestProbeSource == source }
             ?.let { return it }
-        return probeMirrors(MANIFEST_URL, GithubMirrors.candidates(context, MANIFEST_URL, selected)).let { order ->
+        return probeMirrors(target, GithubMirrors.candidates(context, target, selected)).let { order ->
             manifestProbeOrder = order
             manifestProbeMirror = selected
+            manifestProbeSource = source
             manifestProbeExpiry = now + PROBE_TTL_MS
             order
         }
@@ -407,22 +421,35 @@ class UpdateRepository(
 
     private suspend fun downloadMirrorOrder(target: String): List<MirrorRoute> {
         val now = System.currentTimeMillis()
-        val selected = settings.state.first().githubMirror
+        val snapshot = settings.state.first()
+        val selected = snapshot.githubMirror
+        val source = snapshot.updateSource
         downloadProbeOrder
-            ?.takeIf { now < downloadProbeExpiry && downloadProbeMirror == selected }
+            ?.takeIf { now < downloadProbeExpiry && downloadProbeMirror == selected && downloadProbeSource == source }
             ?.let { return it }
         return probeMirrors(target, GithubMirrors.candidates(context, target, selected)).let { order ->
             downloadProbeOrder = order
             downloadProbeMirror = selected
+            downloadProbeSource = source
             downloadProbeExpiry = now + PROBE_TTL_MS
             order
         }
     }
 
+    /** 切换更新来源后调用：丢弃两份测速缓存，下一次检查按新来源重新探测。 */
+    fun onUpdateSourceChanged() {
+        manifestProbeOrder = null
+        manifestProbeSource = null
+        manifestProbeExpiry = 0L
+        downloadProbeOrder = null
+        downloadProbeSource = null
+        downloadProbeExpiry = 0L
+    }
+
     /** 依次尝试各线路，返回第一个能解析且 schema 正确的更新清单。 */
-    private fun fetchManifest(order: List<MirrorRoute>): UpdateManifest? {
+    private fun fetchManifest(order: List<MirrorRoute>, manifestUrl: String): UpdateManifest? {
         for (route in order) {
-            val url = route.urlFor(MANIFEST_URL) ?: continue
+            val url = route.urlFor(manifestUrl) ?: continue
             val body = fetchText(url) ?: continue
             val manifest = runCatching { json.decodeFromString<UpdateManifest>(body) }.getOrNull() ?: continue
             if (manifest.schema == "mymusic.update") return manifest
@@ -797,9 +824,9 @@ class UpdateRepository(
             .onFailure { Log.w(TAG, "清理旧版本导出的更新包失败", it) }
     }
 
-    fun openReleasePage() {
+    fun openReleasePage(source: UpdateSource) {
         runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(source.releasesUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }
     }
@@ -825,8 +852,6 @@ class UpdateRepository(
 
     companion object {
         private const val TAG = "UpdateRepository"
-        const val MANIFEST_URL = "https://github.com/mytv-android/myMusic/releases/latest/download/update.json"
-        const val RELEASES_URL = "https://github.com/mytv-android/myMusic/releases"
         private const val USER_AGENT = "myMusic-Android"
         private const val APK_MIME = "application/vnd.android.package-archive"
         private const val SYSTEM_INSTALLER_UNAVAILABLE = "系统安装器无法启动，请稍后重试更新"

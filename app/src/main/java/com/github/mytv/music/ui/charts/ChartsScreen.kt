@@ -192,8 +192,8 @@ private fun PhoneCharts(
         },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 720.dp
-            val columns = if (maxWidth >= 480.dp) 3 else 2
+            val wide = !window.isPhone && maxWidth >= 720.dp
+            val columns = if (!window.isPhone && maxWidth >= 480.dp) 3 else 2
             val featured = charts.charts.firstOrNull()
             val carousel = charts.charts.take(CAROUSEL_COUNT)
             val more = charts.charts.drop(CAROUSEL_COUNT)

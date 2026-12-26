@@ -465,6 +465,8 @@ class MusicActions(private val model: MusicViewModel) {
     fun setPlayReportEnabled(value: Boolean) = model.setPlayReportEnabled(value)
     /** 更新线路（见 GithubMirror）。 */
     fun setGithubMirror(value: com.github.mytv.music.data.GithubMirror) = model.setGithubMirror(value)
+    /** 更新来源仓库（见 UpdateSource）。 */
+    fun setUpdateSource(value: com.github.mytv.music.data.UpdateSource) = model.setUpdateSource(value)
     fun logout(providerId: String) = model.logout(providerId)
     fun startQrLogin(providerId: String, type: String) = model.startQrLogin(providerId, type)
     fun cancelLogin() = model.cancelLogin()

@@ -120,10 +120,10 @@ class MainActivity : ComponentActivity() {
                 ).surface
                 window.setBackgroundDrawable(ColorDrawable(surface.toArgb()))
             }
-            // 手动布局模式同时锁定屏幕方向；自动保持系统默认
+            // 手动布局模式同时锁定屏幕方向；自动和威马EX5 保持系统默认（车机屏可自由旋转）
             LaunchedEffect(state.appearance.layout) {
                 requestedOrientation = when (state.appearance.layout) {
-                    LayoutMode.Auto -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    LayoutMode.Auto, LayoutMode.Car -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     LayoutMode.Phone -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     LayoutMode.Tablet -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     LayoutMode.Tv -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE

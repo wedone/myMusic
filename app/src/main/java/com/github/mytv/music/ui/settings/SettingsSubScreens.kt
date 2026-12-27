@@ -383,6 +383,7 @@ private fun layoutModeHint(mode: LayoutMode): String = when (mode) {
     LayoutMode.Phone -> "固定竖屏，使用底部导航和迷你播放器。"
     LayoutMode.Tablet -> "固定横屏，使用侧边导航；窗口够宽时内容分成两栏，并显示底部播放条或常驻播放窗格。"
     LayoutMode.Tv -> "固定横屏，使用遥控器焦点导航和大留白，配色固定深色。"
+    LayoutMode.Car -> "威马EX5 虚拟设备：短边固定 540dp，竖屏走手机布局、横屏走平板横屏布局；不锁方向。"
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -2,6 +2,7 @@ package com.github.mytv.music.ui
 
 import android.app.Activity
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.focusGroup
@@ -110,6 +111,8 @@ import com.github.mytv.music.ui.adaptive.NowPlayingPane
 import com.github.mytv.music.ui.adaptive.PhoneBottomBar
 import com.github.mytv.music.ui.adaptive.TabletNavRail
 import com.github.mytv.music.ui.adaptive.phoneOverlayHeight
+import com.github.mytv.music.ui.car.CarPlayerDock
+import com.github.mytv.music.ui.car.rememberCarPlayerDockHeight
 import com.github.mytv.music.ui.charts.discoverRoutes
 import com.github.mytv.music.ui.components.AppAlertDialog
 import com.github.mytv.music.ui.components.LocalAppSnackbar
@@ -152,6 +155,7 @@ import com.github.mytv.music.ui.settings.TvPhoneCornerQr
 import com.github.mytv.music.ui.settings.TvPhonePanelHost
 import com.github.mytv.music.ui.settings.TvPhonePanelRoot
 import com.github.mytv.music.ui.settings.settingsRoutes
+import com.github.mytv.music.ui.theme.LayoutMode
 import com.github.mytv.music.ui.theme.LocalAppearance
 import com.github.mytv.music.ui.theme.LocalHazeState
 import com.github.mytv.music.ui.theme.PlayerTheme
@@ -597,6 +601,16 @@ fun MyMusicApp(model: MusicViewModel) {
     val karaokeStage by com.github.mytv.music.playback.karaoke.Karaoke.state.collectAsState()
     val karaokeVisible = karaokeStage.stage && state.current != null
     val covered = playerVisible || posterVisible || karaokeVisible
+    // CAR-HOOK: 车机竖屏播放页底部常驻四入口高度（仅 Car 模式、手机骨架、非矮窗口），海报墙 / K 歌整页时不显示
+    val carDockHeight = rememberCarPlayerDockHeight(window, playerVisible)
+    val carDockVisible = carDockHeight > 0.dp && !karaokeVisible && !posterVisible
+    // CAR-HOOK: 车机竖屏底栏的「返回」操作，模拟系统返回键（含页面自身 BackHandler / PredictiveBackHandler）
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val carBack: (() -> Unit)? = if (window.isPhone && state.appearance.layout == LayoutMode.Car) {
+        { backDispatcher?.onBackPressed() }
+    } else {
+        null
+    }
     // 这三页都没有输入框，盖上来时把底下还聚焦着的搜索框收掉：输入法留着会把窗口压到约 500dp，
     // 播放页仍按满屏排（最小约 640dp），封面、歌名、歌词和按钮组会叠在一起。
     // 电视的遥控焦点由各页自己请求，这里不动。
@@ -612,7 +626,8 @@ fun MyMusicApp(model: MusicViewModel) {
     // 海报墙让开右下角的按钮；其余就是普通底栏
     val pillBottom = when {
         playerVisible ->
-            (if (window.isTv) 0.dp else navInset) + with(LocalDensity.current) { playerChrome.bottomPx.toDp() }
+            (if (window.isTv) 0.dp else navInset) + with(LocalDensity.current) { playerChrome.bottomPx.toDp() } +
+                if (carDockVisible) carDockHeight else 0.dp
         posterVisible -> navInset + if (window.isTv) 0.dp else PosterWallBottomChrome
         window.showBottomPlayerBar && state.current != null && selectionDock == null && !hideMiniPlayer -> BottomPlayerBarHeight + navInset
         else -> overlayBottom
@@ -767,6 +782,7 @@ fun MyMusicApp(model: MusicViewModel) {
                                         onSelect = ::openTab,
                                         onOpenQueue = { queueOpen = true },
                                         showMiniPlayer = !hideMiniPlayer,
+                                        leadingBack = carBack,
                                     )
                                 }
                             }
@@ -823,6 +839,8 @@ fun MyMusicApp(model: MusicViewModel) {
             }
             AnimatedVisibility(
                 visible = playerVisible,
+                // CAR-HOOK: 车机竖屏播放页底部让出常驻导航条，避免盖住上下曲、播放/暂停和工具栏
+                modifier = Modifier.fillMaxSize().padding(bottom = if (carDockVisible) carDockHeight else 0.dp),
                 // 手机上封面走共享元素，页面本身只淡入淡出；平板和电视没有迷你播放器，仍从下方滑入
                 enter = if (reduceMotion || window.isPhone) fadeIn() else slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 3 } + fadeIn(),
                 exit = if (reduceMotion || window.isPhone) fadeOut() else slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 3 } + fadeOut(),
@@ -871,12 +889,27 @@ fun MyMusicApp(model: MusicViewModel) {
             ) {
                 PlayerTheme { com.github.mytv.music.ui.karaoke.KaraokeScreen(state, position, actions) }
             }
+            // CAR-HOOK: 车机竖屏播放页常驻四个导航入口，盖在播放页之上；海报墙、K 歌整页时隐藏
+            CarPlayerDock(
+                state = state,
+                position = position,
+                selected = selectedTab,
+                actions = actions,
+                onSelect = { tab ->
+                    if (playerVisible) actions.closePlayer()
+                    openTab(tab)
+                },
+                onOpenQueue = { queueOpen = true },
+                visible = carDockVisible,
+                leadingBack = carBack,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             // 放在播放页之上：播放页打开时的错误、“在平台打开”等提示也要看得见；同时让开底部播放条。
             // 分类进度和 Snackbar 上下叠在同一个底部居中区，同时出现时也不重叠
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(
                     bottom = 8.dp + when {
-                        playerVisible -> navInset
+                        playerVisible -> navInset + if (carDockVisible) carDockHeight else 0.dp
                         // 让开海报墙右下角的定位和设置按钮
                         posterVisible -> navInset + if (window.isTv) 0.dp else PosterWallBottomChrome
                         window.showBottomPlayerBar && state.current != null && selectionDock == null && !hideMiniPlayer -> BottomPlayerBarHeight + navInset

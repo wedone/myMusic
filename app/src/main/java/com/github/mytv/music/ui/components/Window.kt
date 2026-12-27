@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowLayoutInfo
+import com.github.mytv.music.ui.car.virtualDeviceFor
 import com.github.mytv.music.ui.theme.LayoutMode
 import com.github.mytv.music.ui.theme.isTelevision
 
@@ -181,15 +182,21 @@ fun rememberAppWindow(layout: LayoutMode = LayoutMode.Auto): AppWindow {
     val configuration = LocalConfiguration.current
     val context = LocalContext.current
     val tv = remember(context) { context.isTelevision() }
-    val width = configuration.screenWidthDp
-    val height = configuration.screenHeightDp
+    val rawWidth = configuration.screenWidthDp
+    val rawHeight = configuration.screenHeightDp
     val fold = LocalWindowFold.current
-    return remember(layout, tv, width, height, fold) {
+    // CAR-HOOK: 车机模式按虚拟设备尺寸分档
+    val virtual = remember(layout, rawWidth, rawHeight) { virtualDeviceFor(layout, rawWidth, rawHeight) }
+    val width = virtual?.widthDp ?: rawWidth
+    val height = virtual?.heightDp ?: rawHeight
+    val effectiveFold = if (virtual != null) null else fold
+    return remember(layout, tv, width, height, effectiveFold) {
         AppWindow(
             kind = when (layout) {
                 LayoutMode.Phone -> DeviceKind.Phone
                 LayoutMode.Tablet -> DeviceKind.Tablet
                 LayoutMode.Tv -> DeviceKind.Tv
+                LayoutMode.Car -> if (width < 600) DeviceKind.Phone else DeviceKind.Tablet
                 LayoutMode.Auto -> when {
                     tv -> DeviceKind.Tv
                     width >= 600 -> DeviceKind.Tablet
@@ -198,7 +205,7 @@ fun rememberAppWindow(layout: LayoutMode = LayoutMode.Auto): AppWindow {
             },
             widthDp = width,
             heightDp = height,
-            fold = fold,
+            fold = effectiveFold,
         )
     }
 }

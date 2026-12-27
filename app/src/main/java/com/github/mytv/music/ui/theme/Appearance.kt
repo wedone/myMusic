@@ -34,12 +34,15 @@ enum class BlurMode(val label: String) {
     Off("关"),
 }
 
-/** 布局模式：自动按设备判断，其余同时把屏幕方向锁到对应形态。 */
+/** 布局模式：自动按设备判断，其余同时把屏幕方向锁到对应形态（[Car] 不锁方向）。 */
 enum class LayoutMode(val label: String) {
     Auto("自动"),
     Phone("手机竖屏"),
     Tablet("平板横屏"),
     Tv("电视横屏"),
+
+    /** 威马EX5 车机模式：虚拟设备换算在 ui/car/CarMode.kt。 */
+    Car("威马EX5"),
 }
 
 /**

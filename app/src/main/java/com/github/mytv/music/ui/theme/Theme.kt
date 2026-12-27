@@ -30,6 +30,7 @@ import com.materialkolor.material3.rememberDynamicColorScheme
 import com.github.mytv.music.R
 import com.github.mytv.music.data.INTERFACE_SCALE_DEFAULT
 import com.github.mytv.music.data.INTERFACE_SCALE_RANGE
+import com.github.mytv.music.ui.car.rememberCarDensityScale
 import com.github.mytv.music.ui.components.ProvideAppHaptics
 
 val LocalAppearance = staticCompositionLocalOf { Appearance() }
@@ -98,18 +99,26 @@ private fun typographyWith(family: FontFamily): Typography {
 private const val COLOR_TRANSITION_MS = 450
 
 /** 页面比例只乘一次 density；sp 会随 density 缩放，文字大小再独立乘到 fontScale。 */
-internal fun appDensity(source: Density, interfaceScale: Int, fontScale: FontScale): Density {
+internal fun appDensity(
+    source: Density,
+    interfaceScale: Int,
+    fontScale: FontScale,
+    densityScale: Float = 1f,
+): Density {
     val scale = interfaceScale.coerceIn(INTERFACE_SCALE_RANGE).toFloat() / INTERFACE_SCALE_DEFAULT
-    if (scale == 1f && fontScale == FontScale.Standard) return source
-    return Density(source.density * scale, source.fontScale * fontScale.scale)
+    val total = scale * densityScale
+    if (total == 1f && fontScale == FontScale.Standard) return source
+    return Density(source.density * total, source.fontScale * fontScale.scale)
 }
 
 @Composable
 fun MyMusicTheme(appearance: Appearance, coverSeed: Color?, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val scaledDensity = remember(density, appearance.interfaceScale, appearance.fontScale) {
-        appDensity(density, appearance.interfaceScale, appearance.fontScale)
+    // CAR-HOOK: 车机模式叠加虚拟设备密度倍率
+    val carDensityScale = rememberCarDensityScale(appearance.layout)
+    val scaledDensity = remember(density, appearance.interfaceScale, appearance.fontScale, carDensityScale) {
+        appDensity(density, appearance.interfaceScale, appearance.fontScale, carDensityScale)
     }
     val physicalTv = remember(context) { context.isTelevision() }
     val tv = physicalTv || appearance.layout == LayoutMode.Tv

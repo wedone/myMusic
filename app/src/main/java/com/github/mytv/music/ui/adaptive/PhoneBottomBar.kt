@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
@@ -95,6 +96,7 @@ fun phoneOverlayHeight(hasMini: Boolean, dockedNavOnly: Boolean = false): Dp =
 /**
  * 手机底部：多选时 MiniPlayer 的槽位换成悬浮多选菜单，原项目贴底导航继续保留；
  * 没歌在播时也使用贴底导航，不再让普通导航项变成批量操作。退出多选后按原状态恢复。
+ * [leadingBack] 非空时在四个入口最左边加一个「返回」操作项（车机竖屏用），它不参与选中态。
  */
 @Composable
 fun PhoneBottomBar(
@@ -106,6 +108,7 @@ fun PhoneBottomBar(
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier,
     showMiniPlayer: Boolean = true,
+    leadingBack: (() -> Unit)? = null,
 ) {
     val blur = LocalBlurPolicy.current.enabled
     val container = MaterialTheme.colorScheme.surfaceContainer
@@ -128,6 +131,9 @@ fun PhoneBottomBar(
                 containerColor = Color.Transparent,
                 windowInsets = WindowInsets.navigationBars,
             ) {
+                leadingBack?.let { onBack ->
+                    BackNavItem(onBack = onBack)
+                }
                 tabs.forEach { tab ->
                     val on = selected == tab.route
                     ShortNavigationBarItem(
@@ -152,7 +158,7 @@ fun PhoneBottomBar(
                     .padding(bottom = FloatingMargin),
                 contentAlignment = Alignment.Center,
             ) {
-                FloatingNavBar(selected = selected, tabs = tabs, onSelect = onSelect, blur = blur, container = container)
+                FloatingNavBar(selected = selected, tabs = tabs, onSelect = onSelect, blur = blur, container = container, leadingBack = leadingBack)
             }
         }
     }
@@ -178,6 +184,7 @@ private fun FloatingNavBar(
     blur: Boolean,
     container: Color,
     modifier: Modifier = Modifier,
+    leadingBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(percent = 50)
     // 跟着外壳配色走（详情页海报视图会换成深色），不看系统深浅色
@@ -196,6 +203,9 @@ private fun FloatingNavBar(
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leadingBack?.let { onBack ->
+            BackNavItem(onBack = onBack, modifier = Modifier.width(PillItemWidth))
+        }
         tabs.forEach { tab ->
             val on = selected == tab.route
             ShortNavigationBarItem(
@@ -207,6 +217,21 @@ private fun FloatingNavBar(
             )
         }
     }
+}
+
+/**
+ * CAR-HOOK: 车机竖屏底栏的「返回」操作项。和普通入口一样样式，但不参与选中态；
+ * 贴底栏由 ShortNavigationBar 均分宽度，悬浮胶囊传 [PillItemWidth]，两种形态切换时位置不跳。
+ */
+@Composable
+private fun BackNavItem(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    ShortNavigationBarItem(
+        selected = false,
+        onClick = onBack,
+        icon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) },
+        label = { Text("返回") },
+        modifier = modifier,
+    )
 }
 
 /**

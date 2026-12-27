@@ -21,14 +21,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -274,6 +276,25 @@ private fun IdleGuard(idle: IdleState, blocked: Boolean, modifier: Modifier = Mo
     Box(modifier.blockTouchesWhen(idle.idle || blocked)) { content() }
 }
 
+/** 手机播放页左上角的收起按钮：大号圆底，车机上更容易点中。 */
+@Composable
+private fun PhoneCloseButton(onClose: () -> Unit) {
+    Surface(
+        onClick = onClose,
+        modifier = Modifier.size(CloseButtonSize).semantics {
+            contentDescription = "收起播放页"
+            role = Role.Button
+        },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(CloseButtonIconSize))
+        }
+    }
+}
+
 @Composable
 private fun PhoneTopBar(
     song: Song,
@@ -298,7 +319,7 @@ private fun PhoneTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            IconButton(onClick = onClose) { Icon(Icons.Filled.KeyboardArrowDown, "收起播放页", tint = MaterialTheme.colorScheme.onSurface) }
+            PhoneCloseButton(onClose)
             // 顶部始终是音源；定时只在工具栏里显示剩余时间
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 SourcePill(song, sourceProvider, sourceDetail, playbackMode, onOpenSource)
@@ -332,7 +353,7 @@ private fun PhoneShortTopBar(
             Modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) { Icon(Icons.Filled.KeyboardArrowDown, "收起播放页", tint = MaterialTheme.colorScheme.onSurface) }
+            PhoneCloseButton(onClose)
             Spacer(Modifier.weight(1f))
             ToolbarLyricsButton(on = false, onToggle = onLyricsMode)
             ToolbarQueueButton(onOpenQueue)
@@ -1049,7 +1070,9 @@ private const val SlotThin = 6
 private const val SlotLyrics = 7
 private const val SlotCover = 8
 
-private val TopBarHeight = 52.dp
+private val TopBarHeight = 60.dp
+private val CloseButtonSize = 56.dp
+private val CloseButtonIconSize = 34.dp
 private val PreviewHeight = 56.dp
 private val CoverMax = 320.dp
 private val CoverMin = 200.dp

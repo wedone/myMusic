@@ -24,3 +24,10 @@
   `JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`、
   `ANDROID_HOME="%LOCALAPPDATA%\Android\Sdk"`。
 - 常用命令：`./gradlew :app:assembleDebug`、`./gradlew test`。
+
+## for-car 分支与上游同步
+
+- `for-car` 是长期个人分支，保留车机模式（`ui/car/*`、`LayoutMode.Car`）和独立工作流
+  `.github/workflows/for-car.yml`，不向上游提 PR。
+- 上游更新后，同步流程见 [docs/for-car-sync.md](docs/for-car-sync.md)：合并、核对所有
+  `CAR-HOOK`、评审差异、`force-with-lease` 推送、监控 CI 与 Release。改这个分支前先读该文档。
